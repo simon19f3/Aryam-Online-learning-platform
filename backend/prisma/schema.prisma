@@ -1,0 +1,349 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  fullName String
+  email String @unique
+  passwordHash String
+  role String @default("STUDENT")
+  profileImageKey String?
+  accountStatus String @default("ACTIVE")
+  ageCategory String @default("ADULT")
+  emailVerifiedAt DateTime? @db.Timestamptz(3)
+  lastLoginAt DateTime? @db.Timestamptz(3)
+  disabledAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  viaUserSession_userId UserSession[] @relation("UserSession_userId")
+  viaPasswordResetToken_userId PasswordResetToken[] @relation("PasswordResetToken_userId")
+  viaEmailVerificationToken_userId EmailVerificationToken[] @relation("EmailVerificationToken_userId")
+  viaUserPreference_userId UserPreference? @relation("UserPreference_userId")
+  viaConsentRecord_studentId ConsentRecord[] @relation("ConsentRecord_studentId")
+  viaConsentRecord_reviewerId ConsentRecord[] @relation("ConsentRecord_reviewerId")
+  viaMusicGroup_createdBy MusicGroup[] @relation("MusicGroup_createdBy")
+  viaMeetingSeries_createdBy MeetingSeries[] @relation("MeetingSeries_createdBy")
+  viaMeeting_createdBy Meeting[] @relation("Meeting_createdBy")
+  viaJoinRequest_userId JoinRequest[] @relation("JoinRequest_userId")
+  viaJoinRequest_reviewedBy JoinRequest[] @relation("JoinRequest_reviewedBy")
+  viaMeetingParticipant_userId MeetingParticipant[] @relation("MeetingParticipant_userId")
+  viaTeachingSession_adminId TeachingSession? @relation("TeachingSession_adminId")
+  viaMediaLease_userId MediaLease? @relation("MediaLease_userId")
+  viaMessage_senderId Message[] @relation("Message_senderId")
+  viaNotification_userId Notification[] @relation("Notification_userId")
+  viaModerationEvent_actorId ModerationEvent[] @relation("ModerationEvent_actorId")
+  viaSafetyReport_reportedBy SafetyReport[] @relation("SafetyReport_reportedBy")
+  viaSafetyReport_reviewedBy SafetyReport[] @relation("SafetyReport_reviewedBy")
+  viaAuditLog_actorId AuditLog[] @relation("AuditLog_actorId")
+  viaUpload_userId Upload[] @relation("Upload_userId")
+}
+
+model UserSession {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  userId String
+  digest String @unique
+  expiresAt DateTime @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  @@index([userId])
+  userIdRef User @relation("UserSession_userId", fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  viaMediaLease_sessionId MediaLease[] @relation("MediaLease_sessionId")
+}
+
+model PasswordResetToken {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  userId String
+  digest String @unique
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  userIdRef User @relation("PasswordResetToken_userId", fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model EmailVerificationToken {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  userId String
+  digest String @unique
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  userIdRef User @relation("EmailVerificationToken_userId", fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model UserPreference {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  userId String @unique
+  music Boolean @default(false)
+  echo Boolean @default(true)
+  silent Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  userIdRef User @relation("UserPreference_userId", fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model ConsentRecord {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  studentId String
+  consentType String @default("GUARDIAN")
+  status String
+  policyVersion String
+  verifiedAt DateTime? @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+  reviewerId String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  @@index([studentId, createdAt])
+  studentIdRef User @relation("ConsentRecord_studentId", fields: [studentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reviewerIdRef User @relation("ConsentRecord_reviewerId", fields: [reviewerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model MusicGroup {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  name String @unique
+  category String
+  description String
+  introduction String
+  coverImageKey String?
+  status String @default("ACTIVE")
+  createdBy String
+  deletedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  createdByRef User @relation("MusicGroup_createdBy", fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  viaMeetingSeries_groupId MeetingSeries[] @relation("MeetingSeries_groupId")
+  viaMeeting_groupId Meeting[] @relation("Meeting_groupId")
+}
+
+model MeetingSeries {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  groupId String
+  weeks Int
+  createdBy String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  groupIdRef MusicGroup @relation("MeetingSeries_groupId", fields: [groupId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdByRef User @relation("MeetingSeries_createdBy", fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  viaMeeting_seriesId Meeting[] @relation("Meeting_seriesId")
+}
+
+model Meeting {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  groupId String
+  seriesId String?
+  title String
+  description String @default("")
+  roomName String @unique
+  startTime DateTime @db.Timestamptz(3)
+  endTime DateTime @db.Timestamptz(3)
+  actualStartTime DateTime? @db.Timestamptz(3)
+  actualEndTime DateTime? @db.Timestamptz(3)
+  admissionOpensAt DateTime @db.Timestamptz(3)
+  timezone String @default("Africa/Nairobi")
+  status String @default("UPCOMING")
+  capacity Int @default(30)
+  isGroupMuted Boolean @default(false)
+  independentPracticeEnabled Boolean @default(true)
+  createdBy String
+  cancelledAt DateTime? @db.Timestamptz(3)
+  cancellationReason String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  @@index([status, admissionOpensAt])
+  groupIdRef MusicGroup @relation("Meeting_groupId", fields: [groupId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  seriesIdRef MeetingSeries? @relation("Meeting_seriesId", fields: [seriesId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdByRef User @relation("Meeting_createdBy", fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  viaJoinRequest_meetingId JoinRequest[] @relation("JoinRequest_meetingId")
+  viaMeetingParticipant_meetingId MeetingParticipant[] @relation("MeetingParticipant_meetingId")
+  viaTeachingSession_meetingId TeachingSession[] @relation("TeachingSession_meetingId")
+  viaMediaLease_meetingId MediaLease[] @relation("MediaLease_meetingId")
+  viaMessage_meetingId Message[] @relation("Message_meetingId")
+  viaNotification_meetingId Notification[] @relation("Notification_meetingId")
+  viaModerationEvent_meetingId ModerationEvent[] @relation("ModerationEvent_meetingId")
+  viaSafetyReport_meetingId SafetyReport[] @relation("SafetyReport_meetingId")
+}
+
+model JoinRequest {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  userId String
+  meetingId String
+  status String @default("PENDING")
+  requestedAt DateTime @default(now()) @db.Timestamptz(3)
+  reviewedBy String?
+  reviewedAt DateTime? @db.Timestamptz(3)
+  rejectionReason String?
+  cancelledAt DateTime? @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  @@unique([userId, meetingId])
+  @@index([meetingId, status])
+  userIdRef User @relation("JoinRequest_userId", fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  meetingIdRef Meeting @relation("JoinRequest_meetingId", fields: [meetingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reviewedByRef User? @relation("JoinRequest_reviewedBy", fields: [reviewedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model MeetingParticipant {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  userId String
+  meetingId String
+  participantStatus String @default("LEFT")
+  isMicrophoneLocked Boolean @default(false)
+  removedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  @@unique([userId, meetingId])
+  userIdRef User @relation("MeetingParticipant_userId", fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  meetingIdRef Meeting @relation("MeetingParticipant_meetingId", fields: [meetingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  viaParticipantConnection_participantId ParticipantConnection[] @relation("ParticipantConnection_participantId")
+  viaModerationEvent_participantId ModerationEvent[] @relation("ModerationEvent_participantId")
+  viaSafetyReport_reportedParticipantId SafetyReport[] @relation("SafetyReport_reportedParticipantId")
+}
+
+model ParticipantConnection {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  participantId String
+  sid String @unique
+  joinedAt DateTime @db.Timestamptz(3)
+  leftAt DateTime? @db.Timestamptz(3)
+  disconnectReason String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  @@index([participantId, leftAt])
+  participantIdRef MeetingParticipant @relation("ParticipantConnection_participantId", fields: [participantId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model TeachingSession {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  adminId String @unique
+  meetingId String
+  startedAt DateTime @default(now()) @db.Timestamptz(3)
+  lastActiveAt DateTime @default(now()) @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  adminIdRef User @relation("TeachingSession_adminId", fields: [adminId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  meetingIdRef Meeting @relation("TeachingSession_meetingId", fields: [meetingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model MediaLease {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  userId String @unique
+  meetingId String
+  sessionId String
+  nonce String @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  userIdRef User @relation("MediaLease_userId", fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  meetingIdRef Meeting @relation("MediaLease_meetingId", fields: [meetingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sessionIdRef UserSession @relation("MediaLease_sessionId", fields: [sessionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model Message {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  meetingId String
+  senderId String
+  message String
+  messageType String @default("TEXT")
+  deletedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  @@index([meetingId, createdAt])
+  meetingIdRef Meeting @relation("Message_meetingId", fields: [meetingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  senderIdRef User @relation("Message_senderId", fields: [senderId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model Notification {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  userId String
+  event String
+  text String
+  meetingId String?
+  readAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  @@index([userId, createdAt])
+  userIdRef User @relation("Notification_userId", fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  meetingIdRef Meeting? @relation("Notification_meetingId", fields: [meetingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model ModerationEvent {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  meetingId String
+  actorId String
+  participantId String?
+  action String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  meetingIdRef Meeting @relation("ModerationEvent_meetingId", fields: [meetingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  actorIdRef User @relation("ModerationEvent_actorId", fields: [actorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  participantIdRef MeetingParticipant? @relation("ModerationEvent_participantId", fields: [participantId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model SafetyReport {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  meetingId String
+  reportedBy String
+  reportedParticipantId String?
+  reportType String
+  description String
+  status String @default("OPEN")
+  reviewedBy String?
+  reviewedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  meetingIdRef Meeting @relation("SafetyReport_meetingId", fields: [meetingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reportedByRef User @relation("SafetyReport_reportedBy", fields: [reportedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reportedParticipantIdRef MeetingParticipant? @relation("SafetyReport_reportedParticipantId", fields: [reportedParticipantId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reviewedByRef User? @relation("SafetyReport_reviewedBy", fields: [reviewedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model AuditLog {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  actorId String?
+  action String
+  target String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  actorIdRef User? @relation("AuditLog_actorId", fields: [actorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model WebhookEvent {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  eventId String @unique
+  event String
+  sid String?
+  occurredAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  @@index([sid, event])
+}
+
+model Upload {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  userId String
+  key String @unique
+  mime String
+  size Int
+  complete Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  userIdRef User @relation("Upload_userId", fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model Job {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  kind String
+  payload Json
+  attempts Int @default(0)
+  dueAt DateTime @default(now()) @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  @@index([dueAt])
+}

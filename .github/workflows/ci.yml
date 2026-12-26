@@ -1,0 +1,108 @@
+name: Aryam
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      target:
+        type: choice
+        description: Run checks only or release to a configured Coolify environment
+        options: [test, staging, production]
+        default: test
+        required: true
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: testing
+          POSTGRES_DB: aryam
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:testing@localhost:5432/aryam
+      DIRECT_URL: postgresql://postgres:testing@localhost:5432/aryam
+      ADMIN_EMAIL: admin@example.test
+      ADMIN_PASSWORD: local-test-credential-0001
+      SECOND_ADMIN_EMAIL: second@example.test
+      SECOND_ADMIN_PASSWORD: local-test-credential-0002
+      JWT_SECRET: ci-temporary-only-signing-secret-00000000
+      LIVEKIT_URL: ws://localhost:7880
+      LIVEKIT_API_KEY: devkey
+      LIVEKIT_API_SECRET: development-only-aryam-secret-00000000
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check safety gates and release logic
+        run: |
+          node --test .github/coolify.test.mjs
+          node --experimental-strip-types --test backend/test/eligibility.mjs frontend/tests/capture.mjs
+      - name: Build and test API
+        working-directory: backend
+        run: |
+          npm install
+          npm run build
+          npm run migrate
+          psql "$DIRECT_URL" -f test/constraints.sql
+          PGHOST=localhost PGPORT=5432 PGUSER=postgres PGPASSWORD=testing PGDATABASE=aryam NODE_ENV=test node test/race.mjs
+          npm test
+          npm run admin
+          ADMIN_EMAIL="$SECOND_ADMIN_EMAIL" ADMIN_PASSWORD="$SECOND_ADMIN_PASSWORD" npm run admin
+          npm run seed
+          NODE_ENV=test npm start > /tmp/aryam-api.log 2>&1 &
+          curl --retry 20 --retry-connrefused --retry-delay 2 -fsS http://localhost:4000/api/v1/health/ready
+          NODE_ENV=test node test/flow.mjs
+      - name: Start isolated LiveKit with signed webhooks
+        run: |
+          sed 's/host.docker.internal/127.0.0.1/' docs/livekit-dev.yaml > /tmp/livekit-ci.yaml
+          docker run --detach --name aryam-livekit --network host \
+            -v /tmp/livekit-ci.yaml:/etc/livekit.yaml:ro \
+            livekit/livekit-server:v1.14.1 --config /etc/livekit.yaml --node-ip 127.0.0.1
+          curl --retry 20 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:7880/
+      - name: Build and test web
+        working-directory: frontend
+        run: |
+          npm install
+          npm run build
+          npx playwright install --with-deps chromium
+          npm start > /tmp/aryam-web.log 2>&1 &
+          curl --retry 20 --retry-connrefused --retry-delay 2 -fsS http://localhost:3000/login
+          node --experimental-strip-types tests/webrtc.mjs
+          MEDIA_TEST=1 npm test
+      - name: Build deployment images
+        run: |
+          docker build -t aryam-api backend
+          docker build -t aryam-web frontend
+
+  release:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && inputs.target != 'test' && github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
+    environment: ${{ inputs.target }}
+    concurrency: aryam-${{ inputs.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify tested revision is still the branch head
+        run: |
+          HEAD_SHA=$(git ls-remote origin "refs/heads/$GITHUB_REF_NAME" | cut -f1)
+          test "$GITHUB_SHA" = "$HEAD_SHA"
+      - name: Deploy and check API before deploying the web client
+        env:
+          COOLIFY_ORIGIN: ${{ vars.COOLIFY_ORIGIN }}
+          COOLIFY_API_UUID: ${{ vars.COOLIFY_API_UUID }}
+          COOLIFY_WEB_UUID: ${{ vars.COOLIFY_WEB_UUID }}
+          API_ORIGIN: ${{ vars.API_ORIGIN }}
+          WEB_ORIGIN: ${{ vars.WEB_ORIGIN }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: node .github/coolify.mjs
