@@ -2,6 +2,26 @@
 
 A single-school music classroom application. The Next.js client and NestJS API deploy independently. Students browse groups freely. An approval reserves a seat in one lesson. Each lesson uses a separate LiveKit room.
 
+## Neon Postgres
+
+From the root, use Node 22.12+ and the Neon CLI. This setup targets the **production** branch of `round-block-25377032`. Confirm the link before deploying if this checkout already has a `.neon` file. Complete browser sign-in when prompted. If the global install fails, substitute `npx neon@latest` for `neon`.
+
+```sh
+npm ci
+npm i -g neon@latest
+neon init -y --org-id org-little-heart-02466140 --project-id round-block-25377032 --branch production --services postgres
+neon deploy
+npm run neon:finish
+```
+
+The CLI writes to the root `.env` if present, otherwise `.env.local`. Keep both files private. The root scripts send the pooled `DATABASE_URL` to the NestJS Prisma client and map `DATABASE_URL_UNPOOLED` to Prisma's `DIRECT_URL` for migrations. The separate API container needs these same values supplied as `DATABASE_URL` and `DIRECT_URL`. The browser needs neither.
+
+`npm run neon:finish` installs both apps' dependencies, runs `npm run build`, confirms the production endpoint through the CLI, **applies pending Prisma migrations** and runs `npm run neon:verify`. The migration needs permission to install `btree_gist`. No accounts or lesson data are seeded. For a build alone, run `npm run deps` followed by `npm run build`.
+
+Verification checks migration status on the direct connection, starts both compiled apps on loopback with scheduled jobs disabled and a temporary signing key, then checks the login page and the API's database readiness query before stopping them. A successful check writes a timestamp and pass messages to `.local/neon-verification.log`. Run the data-writing tests below only against isolated databases.
+
+For persistent production startup, configure the [API and frontend services](docs/deployment.md) first. The root `npm start` requires the API's production settings in the process environment or `backend/.env` and uses the root Neon database URLs. `API_PORT` and `WEB_PORT` default to 4000 and 3000.
+
 ## Local development
 
 Use Node 22.12 or later, npm, Docker Compose and a modern browser. Use a disposable local database. The Compose file exposes PostgreSQL on loopback port 5439 and LiveKit on ports 7880–7882. Keep the included development credentials local.

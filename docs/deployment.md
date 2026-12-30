@@ -2,9 +2,27 @@
 
 Use an isolated Neon branch, LiveKit project, R2 bucket, sending domain and secrets per environment. The root Compose file and development keys are exclusively for local testing. No cloud accounts, secrets, domain names or TLS certificates ship with this repository.
 
+## Hostinger VPS with a Vercel project address
+
+Use the [Hostinger Coolify template](https://www.hostinger.com/support/9615197-how-to-use-the-coolify-vps-template-at-hostinger/). Claim the initial administrator account before exposing the control panel. Use the server's real default hostname in place of `srv123.hstgr.cloud`. Confirm its DNS resolves to your server and allow public HTTP and HTTPS on ports 80 and 443. Keep ports 3000 and 4000 internal.
+
+For this setup, use the following routes in place of the sibling origins in steps 3–5 below. Both apps run on the VPS. The Vercel project provides the public address and forwards browser traffic to the VPS using [external rewrites](https://vercel.com/docs/routing/rewrites). Check [Hobby eligibility](https://vercel.com/docs/plans/hobby) before using a free plan for an organization.
+
+1. Import the GitHub repository into Vercel with root directory `vercel` and framework preset Other. Set only `ARYAM_ORIGIN=https://srv123.hstgr.cloud`. The [Vercel config](../vercel/vercel.ts) expects the default Hostinger hostname. Record the actual production URL Vercel assigns. Keep API keys and database URLs out of Vercel.
+2. Connect the repository's main branch to two Coolify Dockerfile applications. Set these [HTTPS routes](https://coolify.io/docs/core/networking/domains) and enable **Keep paths as-is** under Advanced → Proxy for the API. Confirm the certificate is valid for the Hostinger hostname. Leave the VPS origin unproxied by Vercel DNS to prevent loops.
+
+| App | Directory | Dockerfile | Internal port | Coolify domains |
+|---|---|---|---|---|
+| API | `/backend` | `/Dockerfile` | 4000 | `https://srv123.hstgr.cloud/api` and `https://srv123.hstgr.cloud/socket.io` |
+| Web | `/frontend` | `/Dockerfile` | 3000 | `https://srv123.hstgr.cloud` |
+
+3. Set backend runtime `FRONTEND_URL` to the exact production Vercel origin (no trailing slash), `API_URL` to the VPS origin, and `NODE_ENV=production`. Store the JWT secret, database connections and provider settings in the API resource only. Use the production Vercel origin for R2 CORS and the direct VPS URL for the LiveKit webhook.
+4. Set the web build arguments `NEXT_PUBLIC_API_URL=/api/v1`, `NEXT_PUBLIC_WEBSOCKET_URL=https://srv123.hstgr.cloud` and `NEXT_PUBLIC_LIVEKIT_URL` to the LiveKit WSS endpoint. The browser uses the public site for cookie-based authentication and opens the Socket.IO connection directly to the VPS. Rebuild when these values change.
+5. Set GitHub's `WEB_ORIGIN` to the production Vercel origin and `API_ORIGIN` to the VPS origin. Check `/api/v1/health/ready` over HTTPS on both hosts and `/login` on the Vercel host. Verify sign-in, refresh, sign-out and WebSocket updates from the Vercel site before admitting users.
+
 ## Build and release
 
-1. Install dependencies in both applications with a network-enabled build agent, review the resolved versions and commit the two generated lockfiles before promoting a release. Use npm ci in place of npm install once the lockfiles are available. Run CI against the approved commit and run the staging media suite separately.
+1. Review the npm lockfiles. On a clean network-enabled build agent, run `npm ci`, `npm --prefix backend ci`, `npm --prefix frontend ci` and `npm run build` from the root. Run CI against the approved commit and run the staging media suite separately.
 2. Give the Neon migration role permission to install btree_gist. Set DATABASE_URL to the pooled TLS connection string and DIRECT_URL to the direct TLS connection string for migrations. Use a restricted application role. Confirm automated backups and the recovery window for the selected Neon plan.
 3. Create two Dockerfile resources in Coolify, with base directories /backend and /frontend. Set ports 4000 and 3000. Use one backend replica. Configure the variables in each .env.example from the Coolify secret store. Set NODE_ENV to production. Generate separate high-entropy JWT and LiveKit secrets. Do not expose backend secrets as Docker build arguments.
 4. Configure sibling HTTPS origins such as school.example.org and api.example.org for the same-site cookie. FRONTEND_URL must exactly match the browser origin without a trailing slash. Set API_URL to the public API origin. Configure NEXT_PUBLIC_API_URL with the /api/v1 suffix, NEXT_PUBLIC_WEBSOCKET_URL with the HTTPS API origin and NEXT_PUBLIC_LIVEKIT_URL with the WSS project URL. Supply the three public values as frontend build arguments. Rebuild the client when they change.

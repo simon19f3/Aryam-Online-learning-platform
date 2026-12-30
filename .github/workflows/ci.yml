@@ -42,13 +42,16 @@ jobs:
           node-version: 22
       - name: Check safety gates and release logic
         run: |
-          node --test .github/coolify.test.mjs
-          node --experimental-strip-types --test backend/test/eligibility.mjs frontend/tests/capture.mjs
-      - name: Build and test API
+          node --test .github/coolify.test.mjs scripts/neon.test.mjs
+          node --experimental-strip-types --test backend/test/eligibility.mjs frontend/tests/capture.mjs scripts/vercel.test.mjs
+      - name: Build API and web
+        run: |
+          npm --prefix backend ci --include=dev
+          npm --prefix frontend ci --include=dev
+          npm run build
+      - name: Test API
         working-directory: backend
         run: |
-          npm install
-          npm run build
           npm run migrate
           psql "$DIRECT_URL" -f test/constraints.sql
           PGHOST=localhost PGPORT=5432 PGUSER=postgres PGPASSWORD=testing PGDATABASE=aryam NODE_ENV=test node test/race.mjs
@@ -66,11 +69,9 @@ jobs:
             -v /tmp/livekit-ci.yaml:/etc/livekit.yaml:ro \
             livekit/livekit-server:v1.14.1 --config /etc/livekit.yaml --node-ip 127.0.0.1
           curl --retry 20 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:7880/
-      - name: Build and test web
+      - name: Test web
         working-directory: frontend
         run: |
-          npm install
-          npm run build
           npx playwright install --with-deps chromium
           npm start > /tmp/aryam-web.log 2>&1 &
           curl --retry 20 --retry-connrefused --retry-delay 2 -fsS http://localhost:3000/login

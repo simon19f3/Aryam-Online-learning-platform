@@ -4,7 +4,7 @@ import { PrismaClient } from '@prisma/client';
 import { createHash, randomUUID } from 'node:crypto';
 import { AccessToken } from 'livekit-server-sdk';
 import { readFile, readdir } from 'node:fs/promises';
-const url = 'http://localhost:4000/api/v1';
+const url = 'http://127.0.0.1:4000/api/v1';
 assert.equal(process.env.NODE_ENV, 'test');
 const db = new PrismaClient();
 const password = 'Test-pass-' + randomUUID();

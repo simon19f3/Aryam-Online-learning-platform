@@ -24,6 +24,7 @@ import { Classroom } from './moderation/classroom';
 import { Lessons } from './meetings/lessons';
 import { Admissions } from './admission/requests';
 import { db, env, Gateway, guard, Guest, log, now, origin, prod } from './common/core';
+const databaseCheck = env.NODE_ENV === 'test' && env.ARYAM_DATABASE_CHECK === '1';
 @Controller('health')
 class Health {
   @Guest() @Get('live') live() {
@@ -41,7 +42,7 @@ class Health {
 @Module({
   imports: [ScheduleModule.forRoot()],
   controllers: [Auth, Profile, Students, Lessons, Admissions, Classroom, Media, Images, Health],
-  providers: [Gateway, Tasks],
+  providers: databaseCheck ? [Gateway] : [Gateway, Tasks],
 })
 class AppModule {}
 @Catch()
@@ -115,7 +116,7 @@ async function main() {
         new DocumentBuilder().setTitle('Aryam').setVersion('1').addBearerAuth().build(),
       ),
     );
-  await app.listen(Number(env.PORT || 4000), '0.0.0.0');
+  await app.listen(Number(env.PORT || 4000), databaseCheck ? '127.0.0.1' : '0.0.0.0');
   log.info('Aryam API ready');
 }
 void main();

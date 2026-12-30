@@ -3,12 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "generate": "prisma generate",
+    "generate": "node scripts/generate.cjs",
     "migrate": "prisma migrate deploy",
     "seed": "tsx prisma/seed.ts",
     "admin": "tsx src/auth/bootstrap.ts",
     "dev": "npm run build && node --watch dist/main.js",
-    "build": "prisma generate && tsc",
+    "build": "node scripts/generate.cjs && tsc",
     "start": "node dist/main.js",
     "test": "jest --runInBand"
   },
@@ -49,7 +49,9 @@
     "@types/jest": "^29.5.0"
   },
   "jest": {
-    "preset": "ts-jest",
+    "transform": {
+      "^.+\\.tsx?$": ["ts-jest", { "tsconfig": { "isolatedModules": true } }]
+    },
     "testEnvironment": "node"
   }
 }

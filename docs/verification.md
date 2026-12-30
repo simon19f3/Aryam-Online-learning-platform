@@ -26,9 +26,15 @@ Playwright ran frontend/tests/webrtc.mjs in headless Microsoft Edge using fake i
 
 These short samples demonstrate media flow. They do not measure quality, latency, received stereo fidelity, real instrument behavior or LiveKit routing. The local browser test uses a file fixture to avoid server startup. Set BROWSER_CHANNEL=msedge to repeat it with installed Edge. The bundled Chromium startup timed out on this host.
 
+## Application checks on 26 December 2026
+
+The dependency installation completed in the user's Windows shell. The root build generated Prisma Client 6.19.3, compiled the NestJS API and produced a Next.js 16.5.3 production build. Four backend Jest tests passed.
+
+On an isolated PostgreSQL 18 database, Prisma applied the initial migration. Both the login page and the API database readiness route returned HTTP 200. The REST suite passed registration, concurrent approvals, token and suspension checks. Both Playwright application journeys passed in Microsoft Edge, including the administrator scheduling flow. The SQL constraint checks and two-session seat race passed again.
+
 ## Release gates
 
-Both npm installs returned EACCES while connecting to the registry, and the Docker engine pipe was unavailable. Dependency-aware TypeScript builds, Prisma Client generation, Jest, the full Playwright application and multi-room suites, container builds and cloud integrations still require execution in CI or staging. Do not infer production readiness from syntax checks or the database tests.
+The production migration command verified the endpoint for round-block-25377032 and completed successfully in the signed-in shell. On 26 December 2026, the live check confirmed migration status through the direct connection. Both the login page and the database readiness route returned HTTP 200 from the local servers using Neon. The Docker builds, LiveKit multi-room tests and other cloud integrations also remain outstanding.
 
 | Test | Required observation |
 |---|---|
