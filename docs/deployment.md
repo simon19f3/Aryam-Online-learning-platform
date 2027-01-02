@@ -28,10 +28,27 @@ For this setup, use the following routes in place of the sibling origins in step
 4. Configure sibling HTTPS origins such as school.example.org and api.example.org for the same-site cookie. FRONTEND_URL must exactly match the browser origin without a trailing slash. Set API_URL to the public API origin. Configure NEXT_PUBLIC_API_URL with the /api/v1 suffix, NEXT_PUBLIC_WEBSOCKET_URL with the HTTPS API origin and NEXT_PUBLIC_LIVEKIT_URL with the WSS project URL. Supply the three public values as frontend build arguments. Rebuild the client when they change.
 5. Set DNS, enable managed TLS and HTTP-to-HTTPS redirects, and forward WebSocket upgrades on /socket.io/. Block direct public access to backend ports. Set TRUST_PROXY_HOPS only to the known number of trusted proxy hops and ensure the ingress replaces forwarded headers. Do not log cookies, query strings or authorization headers. Restrict migration and bootstrap access to operators.
 6. Enter the LiveKit Cloud URL, API key and API secret. Configure a signed webhook to https://api.example.org/api/v1/webhooks/livekit. Preserve Authorization, Content-Type and the original request bytes. Keep recording, inbound participant data publishing by students, and remote unmute disabled. Check [LiveKit revocation behavior](https://docs.livekit.io/frontends/reference/tokens-grants/) and [RoomService removal](https://docs.livekit.io/reference/other/roomservice-api/) against the staging project.
-7. Use a private R2 bucket. Grant the API access to pending/ and images/. Configure CORS for PUT and Content-Type from the exact frontend origin. Add a lifecycle rule to purge abandoned pending/ objects. Test rejected content types, oversize files and successful image display. Set RESEND_API_KEY and an EMAIL_FROM from a verified domain. Test verification, recovery, reminders and cancellation delivery with authorized test addresses.
+7. Use a private R2 bucket. Grant the API access to pending/ and images/. Configure CORS for PUT and Content-Type from the exact frontend origin. Add a lifecycle rule to purge abandoned pending/ objects. Test rejected content types, oversize files and successful image display. Configure [backend email delivery](#backend-email-delivery). Test verification, recovery, reminders and cancellation delivery with authorized test addresses.
 8. Set SENTRY_DSN and LOG_LEVEL. Configure alerts on failed readiness, socket reconnect storms, old Job.dueAt timestamps, recurring media retries and failed webhook deliveries. Keep MINOR_POLICY_VERSION unset until [institutional review](safeguarding.md) is complete.
 9. Create a recovery point. Run npm run migrate once from the backend image with the migration credentials. Run npm run admin with temporary bootstrap variables in a protected console, then npm run seed for the optional groups. Remove bootstrap variables. Deploy the API and check /api/v1/health/live and /api/v1/health/ready. Deploy the frontend and test /login, token rotation, socket authentication and a complete lesson.
 10. Keep the previous image digests and corresponding migration revision. Avoid overlapping schedulers during rollout. Confirm a redeploy preserves a test meeting and its independent approvals. Enable deployment from the protected branch only after CI succeeds.
+
+## Backend email delivery
+
+In Coolify, open the backend's **Environment Variables** and select **Production**. Add each value separately. Enable runtime access, disable build access, and keep secrets hidden from logs. Use an HTTPS `FRONTEND_URL` without a trailing slash so links open the deployed web app.
+
+| Configuration | How the queue delivers mail |
+| --- | --- |
+| `GMAIL_USER` and `GMAIL_APP_PASSWORD` only | Sends from the authenticated Gmail address. |
+| Gmail and a Resend test sender such as `onboarding@resend.dev` | Uses Gmail directly because the [Resend test sender](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain) only reaches the account owner. |
+| `RESEND_API_KEY` and `EMAIL_FROM` on a verified domain | Uses Resend first. If Gmail is configured, switches to it on HTTP 401, 403 or 429. |
+| Neither configured | Production refuses to start. Development writes private messages to `backend/.local/`. |
+
+For Gmail, use a dedicated school account with [2-Step Verification and an app password](https://support.google.com/accounts/answer/185833). Set `GMAIL_USER` to the full email address. Set `GMAIL_APP_PASSWORD` to the generated 16-character app password. Spaces between groups are accepted. Never use the account's normal password. Revoke the app password when retiring the integration.
+
+Redeploy the backend. In the backend container terminal, run `npm run gmail:verify` to check DNS, outbound TLS to `smtp.gmail.com` on port 465 and authentication without sending mail. Then use an authorized test inbox to register an adult account, verify its email and complete a password reset. Confirm the links use the correct site and arrive once. Check [Gmail's sending limits](https://support.google.com/mail/answer/22839) before increasing volume. Using Gmail leaves the Resend domain verification status unchanged.
+
+Network failures, ambiguous Resend results and SMTP failures stay in the retry queue. Resend retries keep the same idempotency key. SMTP uses a stable Message-ID, but a lost acknowledgement can still cause duplicate delivery. Remove both Gmail variables and redeploy to return to Resend-only delivery once the sender domain is verified.
 
 ## Restore and rollback
 

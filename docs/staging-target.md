@@ -27,7 +27,7 @@ Replace <domain> with a domain controlled by the institution. Use bare origins w
 ## Service configuration
 
 - Set FRONTEND_URL to WEB_ORIGIN and API_URL to API_ORIGIN on the API. Keep MINOR_POLICY_VERSION empty pending institutional approval.
-- Supply the pooled and direct Neon URLs as DATABASE_URL and DIRECT_URL. Configure the JWT secret, LiveKit credentials, Resend sender and key, and private R2 bucket in Coolify. Use staging credentials only.
+- Supply the pooled and direct Neon URLs as DATABASE_URL and DIRECT_URL. Configure the JWT secret, LiveKit credentials, [email provider](deployment.md#backend-email-delivery), and private R2 bucket in Coolify. Use staging credentials only.
 - Set the web build arguments NEXT_PUBLIC_API_URL to API_ORIGIN followed by /api/v1, NEXT_PUBLIC_WEBSOCKET_URL to API_ORIGIN and NEXT_PUBLIC_LIVEKIT_URL to the LiveKit project's WSS URL.
 - Send signed LiveKit events to API_ORIGIN followed by /api/v1/webhooks/livekit.
 - The release checks API_ORIGIN followed by /api/v1/health/ready and WEB_ORIGIN followed by /login. Confirm both deployments report the tested commit.

@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "generate": "node scripts/generate.cjs",
+    "gmail:verify": "node dist/scheduler/verify-gmail.js",
     "migrate": "prisma migrate deploy",
     "seed": "tsx prisma/seed.ts",
     "admin": "tsx src/auth/bootstrap.ts",
@@ -32,6 +33,7 @@
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
     "livekit-server-sdk": "^2.21.0",
+    "nodemailer": "^11.4.1",
     "pino": "^10.0.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",

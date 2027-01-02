@@ -1,42 +1,24 @@
 import { Injectable } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
-import { db, env, log, minutes, now, prod, publishNotification } from '../common/core';
+import { db, env, log, minutes, now, publishNotification } from '../common/core';
 import { mediaJob, reconcile } from '../livekit/media';
 import { past, transition } from '../meetings/lessons';
 import { cleanImages } from '../storage/images';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { createMailer } from './mail';
 import type { Job } from '@prisma/client';
 
-async function perform(job: Job) {
-  const p = job.payload as Record<string, string>;
-  if (job.kind === 'event') publishNotification(p.event, p.meetingId, p.userId, Boolean(p.admins));
-  else if (job.kind === 'mail') {
-    if (!env.RESEND_API_KEY && !prod) {
-      await mkdir('.local', { recursive: true });
-      await writeFile('.local/' + job.id + '.txt', p.to + '\n' + p.text, { mode: 0o600 });
-    } else {
-      const res = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        signal: AbortSignal.timeout(8000),
-        headers: {
-          authorization: 'Bearer ' + env.RESEND_API_KEY,
-          'Content-Type': 'application/json',
-          'Idempotency-Key': job.id,
-        },
-        body: JSON.stringify({
-          from: env.EMAIL_FROM,
-          to: p.to,
-          subject: 'Aryam music school',
-          text: p.text,
-        }),
-      });
-      if (!res.ok) throw Error('Email delivery failed');
-    }
-  } else await mediaJob(job.kind, p.room, p.userId, p.meetingId);
-}
 @Injectable()
 export class Tasks {
   private busy = new Set<string>();
+  private readonly sendMail = createMailer(env);
+
+  private async perform(job: Job) {
+    const p = job.payload as Record<string, string>;
+    if (job.kind === 'event') publishNotification(p.event, p.meetingId, p.userId, Boolean(p.admins));
+    else if (job.kind === 'mail') await this.sendMail(job.id, p.to, p.text);
+    else await mediaJob(job.kind, p.room, p.userId, p.meetingId);
+  }
+
   private async flush(channel: string) {
     if (this.busy.has(channel)) return;
     this.busy.add(channel);
@@ -52,8 +34,17 @@ export class Tasks {
       for (let i = 0; i < jobs.length; i += 5)
         await Promise.all(
           jobs.slice(i, i + 5).map(async (job) => {
+            // SMTP has no idempotency key. Claim each message before delivery
+            // so overlapping containers during a rolling update cannot both send it.
+            if (job.kind === 'mail') {
+              const claim = await db.job.updateMany({
+                where: { id: job.id, dueAt: job.dueAt },
+                data: { dueAt: new Date(Date.now() + minutes(2)) },
+              });
+              if (!claim.count) return;
+            }
             try {
-              await perform(job);
+              await this.perform(job);
               await db.job.delete({ where: { id: job.id } });
             } catch {
               log.warn({ job: job.id, kind: job.kind }, 'Retrying external operation');

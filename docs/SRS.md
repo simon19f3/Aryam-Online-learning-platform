@@ -597,7 +597,7 @@ The initial proposed classroom chat retention period is 90 days, configurable ac
 | Application events | NestJS WebSockets with Socket.IO |
 | Background scheduling | NestJS Schedule |
 | Image storage | Cloudflare R2 |
-| Email delivery | Resend |
+| Email delivery | Resend or Gmail SMTP |
 | API documentation | Swagger/OpenAPI |
 | Logging | Pino |
 | Error monitoring | Sentry |
@@ -642,7 +642,7 @@ flowchart TD
     LK -->|Signed webhooks| BE
 
     BE --> R2[Cloudflare R2]
-    BE --> EM[Resend]
+    BE --> EM[Resend or Gmail SMTP]
     BE --> LOG[Monitoring]
 ```
 
@@ -1259,7 +1259,7 @@ Initial supported formats are JPEG, PNG and WebP, with a configurable 5 MB limit
 
 ## 19.2 Email delivery
 
-Resend supports:
+Queued messages can use Resend or Gmail SMTP for the following purposes.
 
 - Email verification.
 - Password recovery.
@@ -1425,7 +1425,7 @@ flowchart TD
     BE --> DB[(Neon PostgreSQL)]
     BE --> LK[LiveKit Cloud]
     BE --> R2[Cloudflare R2]
-    BE --> EM[Resend]
+    BE --> EM[Resend or Gmail SMTP]
 
     U[User browsers] --> FE
     U <-->|WebRTC| LK
@@ -1476,6 +1476,8 @@ R2_SECRET_ACCESS_KEY=
 
 RESEND_API_KEY=
 EMAIL_FROM=
+GMAIL_USER=
+GMAIL_APP_PASSWORD=
 
 DEFAULT_TIMEZONE=Africa/Nairobi
 ADMISSION_WINDOW_MINUTES=15

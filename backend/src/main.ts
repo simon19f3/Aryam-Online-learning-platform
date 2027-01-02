@@ -73,9 +73,7 @@ async function main() {
     (!origin.startsWith('https://') ||
       !env.LIVEKIT_URL?.startsWith('wss://') ||
       !env.LIVEKIT_API_SECRET ||
-      !env.LIVEKIT_API_KEY ||
-      !env.RESEND_API_KEY ||
-      !env.EMAIL_FROM)
+      !env.LIVEKIT_API_KEY)
   )
     throw Error('Missing production configuration');
   if (env.SENTRY_DSN)

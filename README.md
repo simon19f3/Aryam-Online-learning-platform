@@ -39,7 +39,7 @@ npm run migrate
 4. Supply `ADMIN_EMAIL`, `ADMIN_NAME` and `ADMIN_PASSWORD` through the process environment. Use a unique password of at least 14 characters. Run `npm run admin`, then clear the bootstrap variables. Repeat with a different email for a second administrator. The command only creates new accounts.
 5. In `backend/`, run `npm run seed` to create the six example groups, then `npm start`. Rebuild after changing TypeScript. The API runs at [localhost:4000](http://localhost:4000/api/v1/health/ready). [Swagger](http://localhost:4000/docs) is available outside production.
 6. In another terminal in `frontend/` run `npm install` followed by `npm run dev`. Open [Aryam](http://localhost:3000). Use localhost consistently so cookie and origin checks work.
-7. In a separate browser profile register an adult test student. When Resend is unset in development, open the verification link from the newest matching message in `backend/.local/`. Those files contain secrets. Keep them private and erase them after testing.
+7. In a separate browser profile register an adult test student. With neither Resend nor Gmail configured in development, open the verification link from the newest matching message in `backend/.local/`. Those files contain secrets. Keep them private and erase them after testing. See [backend email delivery](docs/deployment.md#backend-email-delivery) for Gmail SMTP and Resend configuration.
 
 Use **Manage → Schedule** to create a lesson within 15 minutes. Submit a request from the student dashboard. Approve it in **Requests**, start the lesson, and join from both browsers. If independent practice is off, connect the administrator first. Check the webhook endpoint if connected users do not appear. Uploads require R2 configuration.
 
